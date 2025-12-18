@@ -3,356 +3,198 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>3D Particle Gesture System</title>
+    <title>3D粒子手势系统</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        body { margin: 0; overflow: hidden; background: #000; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; }
         canvas { display: block; }
-        .glass { background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.2); }
-        #video-container { position: fixed; top: 10px; right: 10px; width: 120px; height: 90px; border-radius: 8px; overflow: hidden; transform: scaleX(-1); border: 2px solid #3b82f6; z-index: 50; }
-        #video-container video { width: 100%; height: 100%; object-fit: cover; }
-        .loading-screen { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; transition: opacity 0.5s; }
-        .loader { width: 48px; height: 48px; border: 5px solid #FFF; border-bottom-color: #3b82f6; border-radius: 50%; display: inline-block; box-sizing: border-box; animation: rotation 1s linear infinite; }
-        @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .glass { background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        #video-container { position: fixed; top: 10px; right: 10px; width: 100px; height: 75px; border-radius: 8px; overflow: hidden; transform: scaleX(-1); border: 1px solid #3b82f6; z-index: 50; background: #111; }
+        video { width: 100%; height: 100%; object-fit: cover; }
+        .loading-screen { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; color: white; }
+        .btn-start { background: #3b82f6; padding: 12px 24px; border-radius: 99px; font-weight: bold; margin-top: 20px; box-shadow: 0 0 20px rgba(59, 130, 246, 0.5); }
     </style>
 </head>
 <body>
 
-<div id="loading" class="loading-screen">
-    <div class="loader"></div>
-    <p class="text-white mt-4 font-light tracking-widest">初始化粒子神经系统...</p>
+<div id="loading-screen" class="loading-screen">
+    <div class="text-2xl font-bold mb-2">3D 粒子交互系统</div>
+    <div id="load-status" class="text-sm text-gray-400">正在准备引擎...</div>
+    <button id="start-btn" class="btn-start" style="display:none;">开启摄像头并进入</button>
 </div>
 
 <div id="video-container">
     <video id="input_video" playsinline></video>
 </div>
 
-<!-- UI Panel -->
-<div class="fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] max-w-md z-40 space-y-4">
-    <div class="glass rounded-2xl p-4 flex flex-col gap-4">
-        <div class="flex justify-between items-center">
-            <h1 class="text-white font-bold">粒子形态交互</h1>
-            <button id="fullscreen-btn" class="bg-white/20 hover:bg-white/30 text-white px-3 py-1 rounded-lg text-xs transition">全屏</button>
+<div class="fixed bottom-6 left-1/2 -translate-x-1/2 w-[92%] max-w-md z-40 space-y-4">
+    <div class="glass rounded-2xl p-4">
+        <div class="flex gap-2 overflow-x-auto pb-4 mb-2">
+            <button onclick="changeShape('heart')" class="shrink-0 bg-white/10 text-white px-4 py-2 rounded-xl text-sm border border-white/10">爱心</button>
+            <button onclick="changeShape('flower')" class="shrink-0 bg-white/10 text-white px-4 py-2 rounded-xl text-sm border border-white/10">花朵</button>
+            <button onclick="changeShape('saturn')" class="shrink-0 bg-white/10 text-white px-4 py-2 rounded-xl text-sm border border-white/10">土星</button>
+            <button onclick="changeShape('buddha')" class="shrink-0 bg-white/10 text-white px-4 py-2 rounded-xl text-sm border border-white/10">佛像</button>
+            <button onclick="changeShape('firework')" class="shrink-0 bg-white/10 text-white px-4 py-2 rounded-xl text-sm border border-white/10">烟花</button>
         </div>
-
-        <div class="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-            <button onclick="changeShape('heart')" class="shape-btn shrink-0 bg-white/10 text-white px-4 py-2 rounded-xl text-sm border border-white/20">爱心</button>
-            <button onclick="changeShape('flower')" class="shape-btn shrink-0 bg-white/10 text-white px-4 py-2 rounded-xl text-sm border border-white/20">花朵</button>
-            <button onclick="changeShape('saturn')" class="shape-btn shrink-0 bg-white/10 text-white px-4 py-2 rounded-xl text-sm border border-white/20">土星</button>
-            <button onclick="changeShape('buddha')" class="shape-btn shrink-0 bg-white/10 text-white px-4 py-2 rounded-xl text-sm border border-white/20">佛像</button>
-            <button onclick="changeShape('firework')" class="shape-btn shrink-0 bg-white/10 text-white px-4 py-2 rounded-xl text-sm border border-white/20">烟花</button>
-        </div>
-
-        <div class="flex items-center gap-4">
-            <input type="color" id="particleColor" value="#3b82f6" class="w-10 h-10 bg-transparent border-none cursor-pointer rounded-full overflow-hidden">
-            <div id="status-text" class="text-xs text-white/60">等待手势检测... (请张开双手)</div>
-        </div>
-
-        <!-- AI Assistant -->
-        <div class="flex gap-2 border-t border-white/10 pt-4">
-            <input type="text" id="ai-input" placeholder="输入指令让AI调整效果..." class="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-blue-500">
-            <button id="ai-btn" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm transition font-medium">发送</button>
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <input type="color" id="particleColor" value="#3b82f6" class="w-8 h-8 bg-transparent border-none outline-none">
+                <span id="gesture-hint" class="text-xs text-blue-400 font-medium">请伸出双手...</span>
+            </div>
+            <button id="fs-btn" class="text-white/50 text-xs border border-white/20 px-2 py-1 rounded">全屏</button>
         </div>
     </div>
 </div>
 
-<script type="module">
-    const apiKey = ""; // 运行时环境将提供
-    let scene, camera, renderer, particles, particleSystem;
-    let particleCount = 15000;
+<script>
+    let scene, camera, renderer, particleSystem;
+    let particleCount = 10000;
     let targetPositions = [];
-    let currentShape = 'heart';
-    let gestureScale = 1.0;
-    let gestureExplosion = 0.0;
     let baseColor = new THREE.Color(0x3b82f6);
+    let gestureScale = 1.0;
 
-    // --- Firebase/App Config ---
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'particle-gesture-app';
-
-    // --- MediaPipe Setup ---
     const videoElement = document.getElementById('input_video');
-    const statusText = document.getElementById('status-text');
+    const loadingScreen = document.getElementById('loading-screen');
+    const loadStatus = document.getElementById('load-status');
+    const startBtn = document.getElementById('start-btn');
 
-    function onResults(results) {
-        if (results.multiHandLandmarks && results.multiHandLandmarks.length >= 2) {
-            // 检测双手距离
-            const hand1 = results.multiHandLandmarks[0][0]; // 掌心
-            const hand2 = results.multiHandLandmarks[1][0];
-            
-            const dx = hand1.x - hand2.x;
-            const dy = hand1.y - hand2.y;
-            const dist = Math.sqrt(dx*dx + dy*dy);
-            
-            // 映射距离到缩放和扩散
-            // 手机端正常操作距离约为 0.3-0.7
-            gestureScale = THREE.MathUtils.mapLinear(dist, 0.2, 0.8, 0.5, 3.0);
-            gestureExplosion = THREE.MathUtils.mapLinear(dist, 0.4, 0.9, 0, 50);
-            
-            statusText.innerText = "手势控制中: " + (dist > 0.5 ? "扩散" : "聚合");
-            statusText.style.color = "#4ade80";
-        } else if (results.multiHandLandmarks && results.multiHandLandmarks.length === 1) {
-            statusText.innerText = "检测到单手，请伸出双手控制";
-            statusText.style.color = "#fbbf24";
-        } else {
-            statusText.innerText = "未检测到手势，请将双手置于镜头前";
-            statusText.style.color = "rgba(255,255,255,0.6)";
-            // 缓慢回复默认
-            gestureScale += (1.0 - gestureScale) * 0.05;
-            gestureExplosion *= 0.95;
-        }
-    }
-
-    const hands = new Hands({
-        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
-    });
-    hands.setOptions({
-        maxNumHands: 2,
-        modelComplexity: 1,
-        minDetectionConfidence: 0.5,
-        minTrackingConfidence: 0.5
-    });
-    hands.onResults(onResults);
-
-    const cameraUtils = new Camera(videoElement, {
-        onFrame: async () => {
-            await hands.send({image: videoElement});
-        },
-        width: 640,
-        height: 480
-    });
-
-    // --- Three.js Logic ---
+    // 初始化 Three.js
     function initThree() {
         scene = new THREE.Scene();
         camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.z = 150;
+        camera.position.z = 120;
 
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setPixelRatio(window.devicePixelRatio);
         document.body.appendChild(renderer.domElement);
 
         const geometry = new THREE.BufferGeometry();
         const positions = new Float32Array(particleCount * 3);
         const colors = new Float32Array(particleCount * 3);
-        const sizes = new Float32Array(particleCount);
 
         for (let i = 0; i < particleCount; i++) {
-            positions[i * 3] = (Math.random() - 0.5) * 500;
-            positions[i * 3 + 1] = (Math.random() - 0.5) * 500;
-            positions[i * 3 + 2] = (Math.random() - 0.5) * 500;
-            
-            colors[i * 3] = baseColor.r;
-            colors[i * 3 + 1] = baseColor.g;
-            colors[i * 3 + 2] = baseColor.b;
-
-            sizes[i] = Math.random() * 2 + 1;
+            positions[i * 3] = (Math.random() - 0.5) * 400;
+            positions[i * 3 + 1] = (Math.random() - 0.5) * 400;
+            positions[i * 3 + 2] = (Math.random() - 0.5) * 400;
+            colors[i * 3] = 0.2; colors[i * 3 + 1] = 0.5; colors[i * 3 + 2] = 1.0;
         }
 
         geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
         geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-        geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
 
         const material = new THREE.PointsMaterial({
-            size: 1.5,
+            size: 1.2,
             vertexColors: true,
             transparent: true,
-            opacity: 0.8,
-            blending: THREE.AdditiveBlending,
-            sizeAttenuation: true
+            opacity: 0.7,
+            blending: THREE.AdditiveBlending
         });
 
         particleSystem = new THREE.Points(geometry, material);
         scene.add(particleSystem);
-
-        generateShapePoints('heart');
-        animate();
         
-        document.getElementById('loading').style.opacity = '0';
-        setTimeout(() => document.getElementById('loading').remove(), 500);
+        loadStatus.innerText = "引擎就绪，点击下方按钮开始";
+        startBtn.style.display = 'block';
     }
 
-    function generateShapePoints(shape) {
+    // 形状生成
+    function changeShape(type) {
         targetPositions = [];
         for (let i = 0; i < particleCount; i++) {
             let v = new THREE.Vector3();
-            if (shape === 'heart') {
+            if (type === 'heart') {
                 const t = Math.random() * Math.PI * 2;
-                const r = 4;
-                v.x = r * 16 * Math.pow(Math.sin(t), 3);
-                v.y = r * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
-                v.z = (Math.random() - 0.5) * 10;
-            } else if (shape === 'flower') {
+                v.x = 16 * Math.pow(Math.sin(t), 3) * 3;
+                v.y = (13 * Math.cos(t) - 5 * Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t)) * 3;
+                v.z = (Math.random() - 0.5) * 5;
+            } else if (type === 'flower') {
                 const t = Math.random() * Math.PI * 2;
-                const p = Math.random() * Math.PI;
                 const r = 40 * Math.sin(5 * t);
-                v.x = r * Math.cos(t) * Math.sin(p);
-                v.y = r * Math.sin(t) * Math.sin(p);
-                v.z = r * Math.cos(p);
-            } else if (shape === 'saturn') {
-                if (i < particleCount * 0.3) {
-                    // 核心球体
-                    const phi = Math.acos(-1 + (2 * i) / (particleCount * 0.3));
-                    const theta = Math.sqrt(particleCount * 0.3 * Math.PI) * phi;
-                    v.setFromSphericalCoords(25, phi, theta);
-                } else {
-                    // 星环
-                    const angle = Math.random() * Math.PI * 2;
-                    const radius = 40 + Math.random() * 20;
-                    v.x = Math.cos(angle) * radius;
-                    v.y = (Math.random() - 0.5) * 5;
-                    v.z = Math.sin(angle) * radius;
-                }
-            } else if (shape === 'buddha') {
-                // 抽象佛像形（金字塔/钟形结构模拟）
-                const h = Math.random() * 80;
-                const radius = (80 - h) * 0.5;
-                const angle = Math.random() * Math.PI * 2;
-                v.x = Math.cos(angle) * radius;
-                v.y = h - 40;
-                v.z = Math.sin(angle) * radius;
-            } else if (shape === 'firework') {
-                const angle = Math.random() * Math.PI * 2;
-                const phi = Math.acos(2 * Math.random() - 1);
-                const r = 60 * Math.pow(Math.random(), 0.5);
-                v.setFromSphericalCoords(r, phi, angle);
+                v.x = r * Math.cos(t);
+                v.y = r * Math.sin(t);
+                v.z = (Math.random() - 0.5) * 10;
+            } else {
+                v.set((Math.random()-0.5)*100, (Math.random()-0.5)*100, (Math.random()-0.5)*100);
             }
             targetPositions.push(v);
         }
     }
 
-    window.changeShape = (shape) => {
-        currentShape = shape;
-        generateShapePoints(shape);
-        // UI 反馈
-        document.querySelectorAll('.shape-btn').forEach(btn => {
-            btn.classList.remove('bg-blue-600', 'border-blue-400');
-            if(btn.innerText.includes(getShapeCN(shape))) {
-                btn.classList.add('bg-blue-600', 'border-blue-400');
-            }
-        });
-    };
-
-    function getShapeCN(en) {
-        const map = {heart:'爱心', flower:'花朵', saturn:'土星', buddha:'佛像', firework:'烟花'};
-        return map[en];
-    }
+    // 手势检测
+    const hands = new Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+    });
+    hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.5 });
+    
+    hands.onResults((results) => {
+        const hint = document.getElementById('gesture-hint');
+        if (results.multiHandLandmarks && results.multiHandLandmarks.length >= 2) {
+            const h1 = results.multiHandLandmarks[0][0];
+            const h2 = results.multiHandLandmarks[1][0];
+            const dist = Math.hypot(h1.x - h2.x, h1.y - h2.y);
+            gestureScale = THREE.MathUtils.mapLinear(dist, 0.1, 0.7, 0.4, 4.0);
+            hint.innerText = "检测到双手：缩放中";
+            hint.className = "text-xs text-green-400";
+        } else {
+            gestureScale += (1.0 - gestureScale) * 0.05;
+            hint.innerText = "请伸出双手...";
+            hint.className = "text-xs text-blue-400";
+        }
+    });
 
     function animate() {
         requestAnimationFrame(animate);
-
         const positions = particleSystem.geometry.attributes.position.array;
         const colors = particleSystem.geometry.attributes.color.array;
 
         for (let i = 0; i < particleCount; i++) {
             const i3 = i * 3;
-            const target = targetPositions[i];
-            
-            // 基础平滑移动
-            let tx = target.x * gestureScale;
-            let ty = target.y * gestureScale;
-            let tz = target.z * gestureScale;
+            const target = targetPositions[i] || {x:0, y:0, z:0};
+            positions[i3] += (target.x * gestureScale - positions[i3]) * 0.1;
+            positions[i3+1] += (target.y * gestureScale - positions[i3+1]) * 0.1;
+            positions[i3+2] += (target.z * gestureScale - positions[i3+2]) * 0.1;
 
-            // 爆发/扩散效果
-            if (gestureExplosion > 1) {
-                const dir = new THREE.Vector3(positions[i3], positions[i3+1], positions[i3+2]).normalize();
-                tx += dir.x * gestureExplosion;
-                ty += dir.y * gestureExplosion;
-                tz += dir.z * gestureExplosion;
-            }
-
-            positions[i3] += (tx - positions[i3]) * 0.08;
-            positions[i3+1] += (ty - positions[i3+1]) * 0.08;
-            positions[i3+2] += (tz - positions[i3+2]) * 0.08;
-
-            // 颜色更新
             colors[i3] += (baseColor.r - colors[i3]) * 0.1;
             colors[i3+1] += (baseColor.g - colors[i3+1]) * 0.1;
             colors[i3+2] += (baseColor.b - colors[i3+2]) * 0.1;
         }
-
         particleSystem.geometry.attributes.position.needsUpdate = true;
         particleSystem.geometry.attributes.color.needsUpdate = true;
-        
-        particleSystem.rotation.y += 0.002;
-        particleSystem.rotation.x += 0.001;
-
+        particleSystem.rotation.y += 0.005;
         renderer.render(scene, camera);
     }
 
-    // --- Gemini AI Integration ---
-    async function callGemini(prompt) {
-        const systemPrompt = `你是一个3D粒子系统控制器。用户会给你描述他想要的视觉效果。
-        请只返回一个 JSON 对象，包含以下可选字段：
-        "color": 十六进制颜色字符串, 
-        "shape": "heart" | "flower" | "saturn" | "buddha" | "firework",
-        "particleSize": 1.0到5.0之间的数字。
-        例子：{"color": "#ff00ff", "shape": "flower"}`;
+    startBtn.onclick = () => {
+        videoElement.play();
+        const cameraObj = new Camera(videoElement, {
+            onFrame: async () => { await hands.send({image: videoElement}); },
+            width: 480, height: 360
+        });
+        cameraObj.start().then(() => {
+            loadingScreen.style.display = 'none';
+        }).catch(err => {
+            alert("请允许摄像头权限以使用手势功能");
+        });
+    };
 
-        try {
-            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: prompt }] }],
-                    systemInstruction: { parts: [{ text: systemPrompt }] },
-                    generationConfig: { responseMimeType: "application/json" }
-                })
-            });
-            const data = await response.json();
-            const config = JSON.parse(data.candidates[0].content.parts[0].text);
-            
-            if (config.color) {
-                baseColor.set(config.color);
-                document.getElementById('particleColor').value = config.color;
-            }
-            if (config.shape) changeShape(config.shape);
-            if (config.particleSize) particleSystem.material.size = config.particleSize;
-            
-        } catch (error) {
-            console.error("AI 调整失败", error);
-        }
-    }
+    document.getElementById('particleColor').oninput = (e) => baseColor.set(e.target.value);
+    document.getElementById('fs-btn').onclick = () => document.documentElement.requestFullscreen();
 
-    // --- Listeners ---
-    document.getElementById('particleColor').addEventListener('input', (e) => {
-        baseColor.set(e.target.value);
-    });
-
-    document.getElementById('fullscreen-btn').addEventListener('click', () => {
-        if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen();
-            document.getElementById('fullscreen-btn').innerText = "退出全屏";
-        } else {
-            document.exitFullscreen();
-            document.getElementById('fullscreen-btn').innerText = "全屏";
-        }
-    });
-
-    document.getElementById('ai-btn').addEventListener('click', () => {
-        const input = document.getElementById('ai-input');
-        if (input.value.trim()) {
-            callGemini(input.value);
-            input.value = '';
-        }
-    });
+    window.onload = () => {
+        initThree();
+        changeShape('heart');
+        animate();
+    };
 
     window.addEventListener('resize', () => {
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
     });
-
-    // --- Entry Point ---
-    window.onload = () => {
-        initThree();
-        cameraUtils.start();
-        changeShape('heart');
-    };
-
 </script>
 </body>
 </html>
